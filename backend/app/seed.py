@@ -1,5 +1,6 @@
 from __future__ import annotations
 from app.db import connect, init_schema
+from app.services import journal
 from app.services.common import now_iso
 
 
@@ -49,7 +50,18 @@ def seed_if_empty() -> None:
     )
     conn.execute(
         "INSERT INTO boot_chain(board_id, pending_slot, color, fail_streak, updated_at) VALUES (?,?,?,?,?)",
-        (2, None, "黄", 1, ts),
+        (2, None, "绿", 0, ts),
+    )
+    # 初始完好槽须有对应「已完成」写闪单，否则红灯降级时无单可挂红账（I1 单槽一致）
+    conn.execute(
+        "INSERT INTO flash_orders(board_id, target_slot, firmware_id, status, gap_reason, note, created_at) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (1, "A", 1, "已完成", None, "基线完好槽成单", ts),
+    )
+    conn.execute(
+        "INSERT INTO flash_orders(board_id, target_slot, firmware_id, status, gap_reason, note, created_at) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (2, "B", 1, "已完成", None, "基线完好槽成单", ts),
     )
     conn.execute(
         "INSERT INTO rollback_policy(id, mode, hold_sec) VALUES (1,?,?)",
@@ -59,9 +71,7 @@ def seed_if_empty() -> None:
         "INSERT INTO settings(key, value) VALUES (?,?)",
         ("verify_digest_required", "1"),
     )
-    conn.execute(
-        "INSERT INTO events(kind, ref, detail, at) VALUES (?,?,?,?)",
-        ("种子", "系统", "槽闪底座初始化", ts),
-    )
+    # 基线镜像：重放从这里水化，之后每笔变更再各带一份镜像
+    journal.baseline(conn)
     conn.commit()
     conn.close()

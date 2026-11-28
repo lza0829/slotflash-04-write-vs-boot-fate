@@ -1,32 +1,46 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api";
 
+// 写态灯：完好绿 / 待完好黄（缺口）/ 写闪中青色 / 空槽暗
+function writeCls(writeState) {
+  if (writeState === "完好") return "ok";
+  if (writeState === "待完好") return "warn";
+  if (writeState === "写闪中") return "run";
+  return "";
+}
+
+function colorCls(color) {
+  if (color === "绿") return "ok";
+  if (color === "红") return "bad";
+  if (color === "黄") return "run";
+  return "";
+}
+
 export default function Slots() {
   const [rows, setRows] = useState([]);
+  const load = () => api.slots().then(setRows);
   useEffect(() => {
-    api.slots().then(setRows);
+    load();
   }, []);
-
-  const lamp = (role, color) => {
-    const cls = role === "现运行" ? "run" : color === "绿" ? "ok" : color === "红" ? "bad" : "";
-    return (
-      <span className={`slot-lamp ${cls}`}>
-        <i />
-        {role}/{color}
-      </span>
-    );
-  };
 
   return (
     <section className="panel">
       <h1>闪槽</h1>
-      <p className="muted">每块板 A/B 双槽。现运行槽与空闲槽角色要能一眼分清。</p>
+      <p className="muted">
+        每块板 A/B 双槽。角色灯看现运行，写态灯看完好口径——臂一下「完好」必带启动色绿，待完好即挂缺口。
+      </p>
+      <div className="row">
+        <button className="btn" onClick={load}>
+          刷新
+        </button>
+      </div>
       <table className="table">
         <thead>
           <tr>
             <th>板卡</th>
             <th>槽</th>
-            <th>角色灯</th>
+            <th>角色（现运行指示）</th>
+            <th>启动色</th>
             <th>固件</th>
             <th>写态</th>
           </tr>
@@ -36,9 +50,25 @@ export default function Slots() {
             <tr key={r.id}>
               <td>{r.board_name}</td>
               <td>{r.slot_key}</td>
-              <td>{lamp(r.role, r.boot_color)}</td>
+              <td>
+                <span className={`slot-lamp ${r.role === "现运行" ? "run" : ""}`}>
+                  <i />
+                  {r.role}
+                </span>
+              </td>
+              <td>
+                <span className={`slot-lamp ${colorCls(r.boot_color)}`}>
+                  <i />
+                  {r.boot_color}
+                </span>
+              </td>
               <td>{r.firmware_version || "—"}</td>
-              <td>{r.write_state}</td>
+              <td>
+                <span className={`slot-lamp ${writeCls(r.write_state)}`}>
+                  <i />
+                  {r.write_state}
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>

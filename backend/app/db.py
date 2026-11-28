@@ -5,9 +5,11 @@ from app.config import DB_PATH
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
@@ -60,6 +62,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
           target_slot TEXT NOT NULL,
           firmware_id INTEGER NOT NULL,
           status TEXT NOT NULL,
+          gap_reason TEXT,
           note TEXT,
           created_at TEXT NOT NULL,
           FOREIGN KEY(board_id) REFERENCES boards(id),
@@ -92,3 +95,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+    # 旧库平滑迁移：flash_orders 补 gap_reason（红灯完好账列）
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(flash_orders)").fetchall()]
+    if "gap_reason" not in cols:
+        conn.execute("ALTER TABLE flash_orders ADD COLUMN gap_reason TEXT")

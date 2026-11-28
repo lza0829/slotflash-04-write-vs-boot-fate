@@ -22,6 +22,7 @@ export const api = {
   policy: () => j("/api/回退拨"),
   setPolicy: (body) => j("/api/回退拨", { method: "POST", body: JSON.stringify(body) }),
   align: () => j("/api/校验"),
+  replay: () => j("/api/校验/重放", { method: "POST" }),
   settings: () => j("/api/板规"),
   events: () => j("/api/事件"),
 };
